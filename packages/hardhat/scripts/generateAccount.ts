@@ -1,5 +1,8 @@
 import { ethers } from "ethers";
-import { parse, stringify } from "envfile";
+// NOTE: envfile's `parse` strips every quote character from values, which corrupts
+// the JSON keystore. dotenv only strips wrapping quotes, so use it to read.
+import { parse } from "dotenv";
+import { stringify } from "envfile";
 import * as fs from "fs";
 import password from "@inquirer/password";
 import qrcode from "qrcode";
