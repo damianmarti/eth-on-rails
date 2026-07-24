@@ -1,7 +1,9 @@
 import { ethers, Wallet } from "ethers";
 import { config } from "hardhat";
 import password from "@inquirer/password";
-import { parse } from "envfile";
+// NOTE: envfile's `parse` strips every quote character from values, which corrupts
+// the JSON keystore. dotenv only strips wrapping quotes, so use it to read.
+import { parse } from "dotenv";
 import * as fs from "fs";
 
 /**
@@ -32,14 +34,22 @@ async function main() {
   for (const networkName in networks) {
     const network = networks[networkName];
     if (!("url" in network) || !network.url) continue;
+    // `staticNetwork` skips the chain-id probe, and `destroy()` stops the provider's
+    // background retry loop — without it, unreachable RPCs spam warnings and keep the
+    // process alive after the script is done.
+    const provider = new ethers.JsonRpcProvider(network.url, undefined, { staticNetwork: true });
     try {
-      const provider = new ethers.JsonRpcProvider(network.url);
-      const balance = await provider.getBalance(wallet.address);
+      const [balance, nonce] = await Promise.all([
+        provider.getBalance(wallet.address),
+        provider.getTransactionCount(wallet.address),
+      ]);
       console.log("--", networkName, "-- 📡");
       console.log("   balance:", ethers.formatEther(balance), "ETH");
-      console.log("   nonce:", await provider.getTransactionCount(wallet.address));
+      console.log("   nonce:", nonce);
     } catch {
       console.log("Can't connect to network", networkName);
+    } finally {
+      provider.destroy();
     }
   }
 }
